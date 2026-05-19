@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<title>SkillScan</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1d222c;
+    --border: #2a313d;
+    --text: #e6e8eb;
+    --muted: #8b95a7;
+    --accent: #7aa2f7;
+    --critical: #f06d6d;
+    --high: #f59e6b;
+    --medium: #e0c46c;
+    --low: #6db1f5;
+    --info: #8b95a7;
+    --clean: #7ad19b;
+    --review: #e0c46c;
+    --high-risk: #f06d6d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.01em; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 8px; }
+  .privacy {
+    margin: 16px 0 24px; padding: 12px 16px; border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 6px; background: var(--panel);
+    color: var(--muted); font-size: 13px;
+  }
+  .privacy b { color: var(--text); }
+  .drop {
+    border: 2px dashed var(--border); border-radius: 10px; padding: 36px 20px;
+    text-align: center; background: var(--panel); transition: border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  .drop.dragover { border-color: var(--accent); background: var(--panel-2); }
+  .drop .hint { color: var(--muted); margin-top: 8px; font-size: 13px; }
+  .picker-row { display: flex; gap: 12px; margin-top: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    font-family: inherit;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); color: #0a0c10; border-color: var(--accent); font-weight: 600; }
+  .selected {
+    margin-top: 12px; padding: 10px 14px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+    color: var(--muted); display: none;
+  }
+  .selected.show { display: block; }
+  .selected b { color: var(--text); }
+  .actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+  .verdict-card {
+    margin-top: 28px; padding: 20px 24px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel);
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .verdict-card .verdict-label {
+    font-size: 22px; font-weight: 700; letter-spacing: 0.02em;
+    padding: 6px 14px; border-radius: 6px;
+  }
+  .verdict-label.clean { background: rgba(122, 209, 155, 0.15); color: var(--clean); }
+  .verdict-label.review { background: rgba(224, 196, 108, 0.15); color: var(--review); }
+  .verdict-label.high_risk { background: rgba(240, 109, 109, 0.18); color: var(--high-risk); }
+  .score { font-size: 26px; font-weight: 700; }
+  .score small { color: var(--muted); font-size: 14px; font-weight: 400; margin-left: 4px; }
+  .meta { color: var(--muted); font-size: 13px; flex: 1; min-width: 200px; }
+  .meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta b { color: var(--text); }
+  .counts { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .chip {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel);
+  }
+  .chip.zero { opacity: 0.4; }
+  .chip.critical { color: var(--critical); border-color: var(--critical); }
+  .chip.high     { color: var(--high);     border-color: var(--high); }
+  .chip.medium   { color: var(--medium);   border-color: var(--medium); }
+  .chip.low      { color: var(--low);      border-color: var(--low); }
+  .chip.info     { color: var(--info);     }
+  .sev-group { margin-top: 28px; }
+  .sev-group h2 {
+    font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em;
+    margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
+  }
+  .sev-group.critical h2 { color: var(--critical); }
+  .sev-group.high     h2 { color: var(--high); }
+  .sev-group.medium   h2 { color: var(--medium); }
+  .sev-group.low      h2 { color: var(--low); }
+  .sev-group.info     h2 { color: var(--info); }
+  .finding {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 10px;
+  }
+  .finding header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .finding .rule-id { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12px;
+    color: var(--muted); padding: 2px 6px; background: var(--panel-2); border-radius: 4px; }
+  .finding .name { font-weight: 600; }
+  .finding .layer { font-size: 11px; color: var(--muted); }
+  .finding .loc {
+    margin-top: 8px; font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12px;
+    color: var(--muted);
+  }
+  .finding pre {
+    margin: 8px 0 6px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; overflow-x: auto; font-size: 12.5px; line-height: 1.45;
+    font-family: ui-monospace, SF Mono, Menlo, monospace;
+  }
+  .finding .why  { color: var(--text);  font-size: 13px; margin-top: 6px; }
+  .finding .fix  { color: var(--clean); font-size: 13px; margin-top: 4px; }
+  .finding .fix::before { content: "→ "; }
+  .empty {
+    margin-top: 28px; padding: 20px; text-align: center; color: var(--clean);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  }
+  .error {
+    margin-top: 28px; padding: 16px 20px; color: var(--critical);
+    background: rgba(240, 109, 109, 0.08); border: 1px solid var(--critical); border-radius: 8px;
+  }
+  .footer { margin-top: 40px; color: var(--muted); font-size: 12px; text-align: center; }
+  .disclaimer {
+    margin-top: 24px; padding: 12px 16px; border: 1px dashed var(--border);
+    border-radius: 6px; color: var(--muted); font-size: 12px;
+  }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
+    margin-right: 8px; vertical-align: -2px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SkillScan <small>local security scanner for AI skills</small></h1>
+
+  <div class="privacy">
+    <b>Local-only.</b> Your files are processed by the SkillScan server running on your
+    machine (127.0.0.1). Nothing is uploaded over the network. Uploaded files are written
+    to a temporary directory and deleted as soon as the scan completes.
+    <b>Skill code is never executed</b> — only inspected by the analyzers.
+  </div>
+
+  <div id="drop" class="drop" tabindex="0">
+    <div><b>Drop a skill folder or .zip here</b></div>
+    <div class="hint">or use the buttons below</div>
+    <div class="picker-row">
+      <button class="btn" id="pick-folder" type="button">Choose folder…</button>
+      <button class="btn" id="pick-zip" type="button">Choose .zip…</button>
+    </div>
+    <input type="file" id="input-folder" webkitdirectory directory multiple />
+    <input type="file" id="input-zip" accept=".zip,application/zip" />
+  </div>
+
+  <div id="selected" class="selected"></div>
+
+  <div class="actions">
+    <button class="btn primary" id="scan-btn" type="button" disabled>Scan</button>
+    <button class="btn" id="reset-btn" type="button">Reset</button>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="footer">
+    SkillScan runs entirely on your machine. <span id="version"></span>
+  </div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"];
+  const SEVERITY_LABEL = {
+    critical: "Critical",
+    high: "High",
+    medium: "Medium",
+    low: "Low",
+    info: "Info",
+  };
+  const VERDICT_LABEL = {
+    clean: "CLEAN",
+    review: "REVIEW",
+    high_risk: "HIGH RISK",
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const drop = $("#drop");
+  const inputFolder = $("#input-folder");
+  const inputZip = $("#input-zip");
+  const scanBtn = $("#scan-btn");
+  const resetBtn = $("#reset-btn");
+  const selectedEl = $("#selected");
+  const resultsEl = $("#results");
+
+  // Selection state: { kind: 'folder' | 'zip', files: File[], label: string }
+  let selection = null;
+
+  function setSelection(s) {
+    selection = s;
+    if (!s) {
+      selectedEl.classList.remove("show");
+      selectedEl.innerHTML = "";
+      scanBtn.disabled = true;
+      return;
+    }
+    selectedEl.classList.add("show");
+    const fileCount = s.files.length;
+    const kindLabel = s.kind === "zip" ? "Archive" : "Folder";
+    selectedEl.innerHTML =
+      "<b>" + kindLabel + ":</b> " +
+      escapeHtml(s.label) +
+      " <span style='color:var(--muted)'>(" + fileCount + " file" + (fileCount === 1 ? "" : "s") + ")</span>";
+    scanBtn.disabled = false;
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // --- File pickers ---
+  $("#pick-folder").addEventListener("click", () => inputFolder.click());
+  $("#pick-zip").addEventListener("click", () => inputZip.click());
+
+  inputFolder.addEventListener("change", () => {
+    const files = Array.from(inputFolder.files || []);
+    if (!files.length) return;
+    const first = files[0];
+    const root = (first.webkitRelativePath || first.name).split("/")[0] || "skill";
+    setSelection({ kind: "folder", files, label: root });
+  });
+
+  inputZip.addEventListener("change", () => {
+    const files = Array.from(inputZip.files || []);
+    if (!files.length) return;
+    setSelection({ kind: "zip", files: [files[0]], label: files[0].name });
+  });
+
+  // --- Drag and drop ---
+  ["dragenter", "dragover"].forEach((ev) =>
+    drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.add("dragover");
+    })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      if (ev === "dragleave" && e.target !== drop) return;
+      drop.classList.remove("dragover");
+    })
+  );
+  drop.addEventListener("click", (e) => {
+    if (e.target === drop || e.target.classList.contains("hint")) {
+      inputFolder.click();
+    }
+  });
+  drop.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    const items = dt.items ? Array.from(dt.items) : [];
+    const entries = items
+      .map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null))
+      .filter(Boolean);
+
+    if (entries.length === 1 && entries[0].isFile && entries[0].name.toLowerCase().endsWith(".zip")) {
+      const f = await fileFromEntry(entries[0]);
+      setSelection({ kind: "zip", files: [f], label: f.name });
+      return;
+    }
+
+    const all = [];
+    for (const entry of entries) {
+      await walkEntry(entry, "", all);
+    }
+    if (!all.length) {
+      const files = Array.from(dt.files || []);
+      if (files.length === 1 && files[0].name.toLowerCase().endsWith(".zip")) {
+        setSelection({ kind: "zip", files: [files[0]], label: files[0].name });
+        return;
+      }
+      showError("No usable files found in the drop.");
+      return;
+    }
+    const label = all[0].relPath.split("/")[0] || "skill";
+    setSelection({
+      kind: "folder",
+      files: all.map((x) => x.file),
+      relPaths: all.map((x) => x.relPath),
+      label,
+    });
+  });
+
+  function walkEntry(entry, prefix, out) {
+    return new Promise((resolve) => {
+      if (!entry) return resolve();
+      if (entry.isFile) {
+        entry.file((f) => {
+          out.push({ file: f, relPath: prefix + entry.name });
+          resolve();
+        });
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readBatch = () => {
+          reader.readEntries(async (batch) => {
+            if (!batch.length) return resolve();
+            for (const child of batch) {
+              await walkEntry(child, prefix + entry.name + "/", out);
+            }
+            readBatch();
+          });
+        };
+        readBatch();
+      } else {
+        resolve();
+      }
+    });
+  }
+
+  function fileFromEntry(entry) {
+    return new Promise((resolve) => entry.file(resolve));
+  }
+
+  // --- Scan submission ---
+  scanBtn.addEventListener("click", async () => {
+    if (!selection) return;
+    scanBtn.disabled = true;
+    resultsEl.innerHTML = '<div class="verdict-card"><span class="spinner"></span>Scanning…</div>';
+
+    const form = new FormData();
+    if (selection.kind === "zip") {
+      form.append("files", selection.files[0], selection.files[0].name);
+    } else {
+      selection.files.forEach((f, i) => {
+        const rel = selection.relPaths
+          ? selection.relPaths[i]
+          : (f.webkitRelativePath || f.name);
+        form.append("files", f, rel);
+      });
+    }
+
+    try {
+      const res = await fetch("/api/scan", { method: "POST", body: form });
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch (_) { data = null; }
+      if (!res.ok) {
+        const detail = data && data.detail ? data.detail : ("HTTP " + res.status);
+        showError(detail);
+        scanBtn.disabled = false;
+        return;
+      }
+      renderReport(data);
+    } catch (err) {
+      showError("Network error: " + err);
+    } finally {
+      scanBtn.disabled = false;
+    }
+  });
+
+  resetBtn.addEventListener("click", () => {
+    setSelection(null);
+    resultsEl.innerHTML = "";
+    inputFolder.value = "";
+    inputZip.value = "";
+  });
+
+  // --- Rendering ---
+  function showError(msg) {
+    resultsEl.innerHTML = '<div class="error">' + escapeHtml(msg) + "</div>";
+  }
+
+  function renderReport(r) {
+    const verdict = r.verdict || "review";
+    const verdictClass = verdict;
+    const counts = r.severity_counts || {};
+    const skillName = (r.skill && r.skill.name) || "(unnamed skill)";
+    const filesScanned = r.skill && r.skill.files_scanned;
+
+    let html = "";
+    html += '<div class="verdict-card">';
+    html += '  <span class="verdict-label ' + verdictClass + '">'
+              + escapeHtml(VERDICT_LABEL[verdict] || verdict) + "</span>";
+    html += '  <div class="score">' + (r.score ?? 0) + "<small>/100</small></div>";
+    html += '  <div class="meta">';
+    html += '    <div><b>' + escapeHtml(skillName) + "</b></div>";
+    html += '    <div>' + (filesScanned ?? 0) + " files scanned · "
+              + (r.findings ? r.findings.length : 0) + " findings</div>";
+    html += "  </div>";
+    html += "</div>";
+
+    html += '<div class="counts">';
+    for (const sev of SEVERITY_ORDER) {
+      const n = counts[sev] || 0;
+      html += '<span class="chip ' + sev + (n ? "" : " zero") + '">'
+            + SEVERITY_LABEL[sev] + ": " + n + "</span>";
+    }
+    html += "</div>";
+
+    const findings = r.findings || [];
+    if (!findings.length) {
+      html += '<div class="empty">No findings. The static analyzer flagged nothing.</div>';
+    } else {
+      const grouped = {};
+      for (const f of findings) {
+        (grouped[f.severity] ||= []).push(f);
+      }
+      for (const sev of SEVERITY_ORDER) {
+        const items = grouped[sev];
+        if (!items || !items.length) continue;
+        html += '<section class="sev-group ' + sev + '">';
+        html += "<h2>" + SEVERITY_LABEL[sev] + " · " + items.length + "</h2>";
+        for (const f of items) html += renderFinding(f);
+        html += "</section>";
+      }
+    }
+
+    if (r.disclaimer) {
+      html += '<div class="disclaimer">' + escapeHtml(r.disclaimer) + "</div>";
+    }
+
+    resultsEl.innerHTML = html;
+  }
+
+  function renderFinding(f) {
+    const loc = f.location || {};
+    const where = (loc.path || "?") + ":" + (loc.line ?? "?") + ":" + (loc.column ?? "?");
+    return (
+      '<article class="finding">' +
+      "<header>" +
+      '<span class="rule-id">' + escapeHtml(f.rule_id || "") + "</span>" +
+      '<span class="name">' + escapeHtml(f.name || "") + "</span>" +
+      '<span class="layer">L' + (f.layer ?? "?") + " · " + escapeHtml(f.category || "") + "</span>" +
+      "</header>" +
+      '<div class="loc">' + escapeHtml(where) + "</div>" +
+      (f.snippet ? "<pre>" + escapeHtml(f.snippet) + "</pre>" : "") +
+      '<div class="why">' + escapeHtml(f.description || "") + "</div>" +
+      '<div class="fix">' + escapeHtml(f.recommendation || "") + "</div>" +
+      "</article>"
+    );
+  }
+
+  // Best-effort version stamp.
+  fetch("/healthz")
+    .then((r) => r.json())
+    .then((d) => { if (d && d.version) $("#version").textContent = "v" + d.version; })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>

@@ -6,9 +6,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from skillscan.analyzers.patterns import RuleEngine
-from skillscan.loader import Skill
-from skillscan.report import Report, Verdict, render_json, render_text
+from skillscan.report import Verdict, render_json, render_text
+from skillscan.scan import scan_skill
 
 app = typer.Typer(
     name="skillscan",
@@ -51,7 +50,7 @@ def scan(
 ) -> None:
     """Analyze a skill for security risks."""
     try:
-        skill = Skill.load(path)
+        report = scan_skill(path)
     except FileNotFoundError as e:
         typer.secho(f"error: {e}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=2) from e
@@ -59,18 +58,50 @@ def scan(
         typer.secho(f"error: {e}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=2) from e
 
-    try:
-        findings = RuleEngine().scan_skill(skill)
-        report = Report.build(skill, findings)
-    finally:
-        skill.close()
-
     if fmt is OutputFormat.JSON:
         typer.echo(render_json(report))
     else:
         render_text(report, console=Console())
 
     raise typer.Exit(code=_EXIT_FOR_VERDICT[report.verdict])
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(8765, "--port", "-p", help="Port to listen on."),
+    no_browser: bool = typer.Option(
+        False,
+        "--no-browser",
+        help="Don't open the browser automatically.",
+    ),
+) -> None:
+    """Start a local web UI for SkillScan (binds 127.0.0.1 only)."""
+    try:
+        import uvicorn
+    except ImportError as e:
+        typer.secho(
+            "error: web UI dependencies missing. Install with: pip install 'skillscan[web]'",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=2) from e
+
+    from skillscan.web.app import create_app
+
+    host = "127.0.0.1"
+    url = f"http://{host}:{port}/"
+    typer.secho(
+        f"SkillScan UI: {url}  (local only — press Ctrl-C to stop)",
+        fg=typer.colors.GREEN,
+    )
+
+    if not no_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+
+    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
 
 
 @app.command()
