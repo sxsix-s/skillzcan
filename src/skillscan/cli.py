@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from enum import StrEnum
 from pathlib import Path
 
 import typer
+from rich.console import Console
 
 from skillscan.analyzers.patterns import RuleEngine
-from skillscan.core.finding import Finding, Severity, severity_rank
 from skillscan.loader import Skill
+from skillscan.report import Report, Verdict, render_json, render_text
 
 app = typer.Typer(
     name="skillscan",
@@ -16,57 +18,16 @@ app = typer.Typer(
 )
 
 
-_SEVERITY_STYLE: dict[Severity, dict[str, object]] = {
-    Severity.CRITICAL: {"fg": typer.colors.RED, "bold": True},
-    Severity.HIGH: {"fg": typer.colors.RED},
-    Severity.MEDIUM: {"fg": typer.colors.YELLOW},
-    Severity.LOW: {"fg": typer.colors.CYAN},
-    Severity.INFO: {"fg": typer.colors.WHITE, "dim": True},
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+_EXIT_FOR_VERDICT: dict[Verdict, int] = {
+    Verdict.CLEAN: 0,
+    Verdict.REVIEW: 0,
+    Verdict.HIGH_RISK: 1,
 }
-
-
-def _style_severity(sev: Severity) -> str:
-    label = sev.value.upper().ljust(8)
-    return typer.style(label, **_SEVERITY_STYLE[sev])
-
-
-def _print_findings(findings: list[Finding]) -> None:
-    if not findings:
-        typer.secho("No findings.", fg=typer.colors.GREEN)
-        return
-
-    ordered = sorted(
-        findings,
-        key=lambda f: (
-            -severity_rank(f.severity),
-            str(f.path),
-            f.line,
-            f.column,
-            f.rule_id,
-        ),
-    )
-    for f in ordered:
-        header = (
-            f"{_style_severity(f.severity)} "
-            f"{typer.style(f.rule_id, bold=True)}  "
-            f"{f.path}:{f.line}:{f.column}"
-        )
-        typer.echo(header)
-        typer.echo(f"  {f.snippet}")
-        typer.echo(f"  > {f.recommendation}")
-
-    counts: dict[Severity, int] = dict.fromkeys(Severity, 0)
-    for f in findings:
-        counts[f.severity] += 1
-    typer.echo()
-    typer.echo(
-        f"{len(findings)} findings: "
-        f"{counts[Severity.CRITICAL]} critical, "
-        f"{counts[Severity.HIGH]} high, "
-        f"{counts[Severity.MEDIUM]} medium, "
-        f"{counts[Severity.LOW]} low, "
-        f"{counts[Severity.INFO]} info"
-    )
 
 
 @app.command()
@@ -79,6 +40,13 @@ def scan(
         readable=True,
         resolve_path=True,
         help="Path to the skill directory or .zip archive to analyze.",
+    ),
+    fmt: OutputFormat = typer.Option(
+        OutputFormat.TEXT,
+        "--format",
+        "-f",
+        help="Output format.",
+        case_sensitive=False,
     ),
 ) -> None:
     """Analyze a skill for security risks."""
@@ -93,10 +61,16 @@ def scan(
 
     try:
         findings = RuleEngine().scan_skill(skill)
-        typer.echo(f"Scanned {len(skill.files)} files in {skill.root}")
-        _print_findings(findings)
+        report = Report.build(skill, findings)
     finally:
         skill.close()
+
+    if fmt is OutputFormat.JSON:
+        typer.echo(render_json(report))
+    else:
+        render_text(report, console=Console())
+
+    raise typer.Exit(code=_EXIT_FOR_VERDICT[report.verdict])
 
 
 @app.command()
