@@ -33,3 +33,4 @@ SkillScan analiza en seis capas independientes (patrones → AST/taint → depen
 ## Licencia
 
 MIT.
+# skillzcan
